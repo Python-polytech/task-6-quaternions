@@ -76,3 +76,38 @@ def test_composition():
 def test_inverse_rotation_returns_vector(q_z90):
     v = (1, 2, 3)
     assert q_z90.inverse().rotate(q_z90.rotate(v)) == pytest.approx(v, abs=1e-9)
+
+def test_rotate_reuses_inverse(monkeypatch):
+    q = Quaternion(2, 0, 0, 2)
+    original_inverse = q.inverse
+    calls = 0
+
+    def counted_inverse():
+        nonlocal calls
+        calls += 1
+        return original_inverse()
+
+    monkeypatch.setattr(q, "inverse", counted_inverse)
+    assert q.rotate((1, 0, 0)) == pytest.approx((0, 1, 0))
+    assert q.rotate((0, 1, 0)) == pytest.approx((-1, 0, 0))
+    assert calls == 1
+
+
+def test_rotate_after_component_change():
+    q = Quaternion(1, 0, 0, 0)
+    assert q.rotate((1, 0, 0)) == pytest.approx((1, 0, 0))
+    q.z = 1
+    assert q.rotate((1, 0, 0)) == pytest.approx((0, 1, 0))
+
+
+def test_rotate_after_change_to_zero():
+    q = Quaternion(1, 0, 0, 0)
+    q.rotate((1, 0, 0))
+    q.w = 0
+    with pytest.raises(ZeroDivisionError):
+        q.rotate((1, 0, 0))
+
+
+def test_quaternion_is_unhashable():
+    with pytest.raises(TypeError):
+        hash(Quaternion(1, 2, 3, 4))

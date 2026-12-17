@@ -9,6 +9,8 @@ class Quaternion:
         self.x = float(x)
         self.y = float(y)
         self.z = float(z)
+        self._cached_components = None
+        self._cached_inverse = None
 
     def _components(self):
         return (self.w, self.x, self.y, self.z)
@@ -54,11 +56,13 @@ class Quaternion:
 
     def rotate(self, v):
         """Поворот вектора v=(x, y, z) по формуле q v q^-1."""
-        n2 = self.norm_sq()
-        if n2 == 0:
-            raise ZeroDivisionError("нулевой кватернион необратим")
-        r = self * Quaternion(0, *v) * self.conjugate()
-        return (r.x / n2, r.y / n2, r.z / n2)
+        components = self._components()
+        if components != self._cached_components:
+            self._cached_inverse = self.inverse()
+            self._cached_components = components
+
+        r = self * Quaternion(0, *v) * self._cached_inverse
+        return (r.x, r.y, r.z)
 
     def __eq__(self, other):
         if not isinstance(other, Quaternion):
@@ -67,8 +71,6 @@ class Quaternion:
             math.isclose(a, b, abs_tol=1e-9)
             for a, b in zip(self._components(), other._components())
         )
-
-    # __hash__ = None
 
     def __repr__(self):
         return f"Quaternion({self.w}, {self.x}, {self.y}, {self.z})"
